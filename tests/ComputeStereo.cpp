@@ -70,6 +70,48 @@ int main()
     adaptive.Update(polygons, 1, 24, 24, true, false);
     assert(adaptive.Convergence() == 0.0);
 
+    // Ghost Ship mist is drawn as clipped screen-space triangles at W=512.
+    for (auto& vertex : sceneVertices) vertex.Position[3] = 65536;
+    Vertex mistVertices[3] {};
+    mistVertices[0].FinalPosition[0] = 256;
+    mistVertices[1].FinalPosition[1] = 192;
+    Polygon mist {};
+    mist.NumVertices = 3;
+    mist.Translucent = true;
+    mist.Attr = 0x3B190080;
+    for (int i = 0; i < 3; i++)
+    {
+        mist.Vertices[i] = &mistVertices[i];
+        mistVertices[i].Position[3] = 512;
+    }
+    const Polygon* withMist[] = {&scene, &mist};
+    assert(IsStereoScreenOverlay(mist));
+    adaptive.Reset();
+    assert(adaptive.Update(withMist, 2, 24, 24) == 1.0);
+    adaptive.Reset();
+    assert(adaptive.Update(withMist, 2, 24, 24, true, true) == 1.0);
+    assert(adaptive.Convergence() == 0.0);
+
+    // Actual perspective geometry and fog-enabled world surfaces retain depth.
+    mistVertices[0].Position[3] = 513;
+    assert(!IsStereoScreenOverlay(mist));
+    mistVertices[0].Position[3] = 512;
+    mistVertices[0].Position[2] = 1;
+    assert(!IsStereoScreenOverlay(mist));
+    mistVertices[0].Position[2] = 0;
+    mistVertices[0].FinalPosition[0] = 128;
+    mistVertices[0].FinalPosition[1] = 96;
+    assert(!IsStereoScreenOverlay(mist));
+    mistVertices[0].FinalPosition[0] = 256;
+    mistVertices[0].FinalPosition[1] = 0;
+    mist.Attr |= 1 << 11;
+    assert(!IsStereoScreenOverlay(mist));
+    mist.Attr = 0x001F8080;
+    mist.Translucent = false;
+    assert(!IsStereoScreenOverlay(mist));
+    mist.Attr = 0x3B190080;
+    mist.Translucent = true;
+
     StereoEdgeCrop crop;
     // Long enough for a width to persist for half a second and finish easing in.
     auto sustain = [&](const Polygon* const* list, u32 count, double separation, double convergence)
@@ -87,6 +129,8 @@ int main()
             result = crop.Update(list, count, separation, convergence);
         return result;
     };
+    const Polygon* onlyMist[] = {&mist};
+    assert(sustain(onlyMist, 1, 24.0, 0.0) == 0);
     for (auto& vertex : sceneVertices)
     {
         vertex.FinalPosition[0] = 128;

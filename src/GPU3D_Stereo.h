@@ -35,6 +35,33 @@ inline double StereoDepthTerm(s32 clipW)
     return clipW > 0 ? 65536.0 / clipW - 1.0 : 0.0;
 }
 
+inline bool IsStereoScreenOverlay(const Polygon& polygon)
+{
+    u32 alpha = (polygon.Attr >> 16) & 0x1F;
+    if (polygon.Degenerate || polygon.IsShadowMask || polygon.IsShadow ||
+        polygon.Type != 0 || polygon.NumVertices < 3 || !polygon.Translucent ||
+        alpha == 0 || alpha == 31 || (polygon.Attr & (1 << 11)))
+        return false;
+
+    const Vertex& first = *polygon.Vertices[0];
+    if (first.Position[3] <= 0)
+        return false;
+
+    // Clipped full-screen mist/fade triangles have no perspective variation and
+    // lie entirely on the screen boundary. Their W is not a world-space distance.
+    for (u32 i = 0; i < polygon.NumVertices; i++)
+    {
+        const Vertex& vertex = *polygon.Vertices[i];
+        int x = vertex.FinalPosition[0], y = vertex.FinalPosition[1];
+        if (vertex.Position[3] != first.Position[3] ||
+            vertex.Position[2] != first.Position[2] ||
+            x < 0 || x > 256 || y < 0 || y > 192 ||
+            (x != 0 && x != 256 && y != 0 && y != 192))
+            return false;
+    }
+    return true;
+}
+
 class StereoEdgeCrop
 {
 public:
@@ -69,7 +96,8 @@ public:
         for (u32 i = 0; i < count; i++)
         {
             const Polygon& polygon = *polygons[i];
-            if (polygon.Degenerate || polygon.IsShadowMask || polygon.NumVertices < 3)
+            if (polygon.Degenerate || polygon.IsShadowMask || polygon.NumVertices < 3 ||
+                IsStereoScreenOverlay(polygon))
                 continue;
 
             for (u32 j = 0; j < polygon.NumVertices; j++)
@@ -131,7 +159,8 @@ public:
         for (u32 i = 0; i < count; i++)
         {
             const Polygon& polygon = *polygons[i];
-            if (polygon.Degenerate || polygon.IsShadowMask || polygon.NumVertices < 3)
+            if (polygon.Degenerate || polygon.IsShadowMask || polygon.NumVertices < 3 ||
+                IsStereoScreenOverlay(polygon))
                 continue;
 
             int minX = 256, maxX = 0, minY = 192, maxY = 0;

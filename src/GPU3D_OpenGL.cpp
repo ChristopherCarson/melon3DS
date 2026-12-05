@@ -523,7 +523,7 @@ u32* GLRenderer3D::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx, 
     *vptr++ = vtxattr | (zshift << 16);
     *vptr++ = texlayer;
     *vptr++ = TextureWidth(poly->TexParam) | (TextureHeight(poly->TexParam) << 16);
-    *vptr++ = vtx->Position[3];
+    *vptr++ = IsStereoScreenOverlay(*poly) ? 0 : vtx->Position[3];
 
     return vptr;
 }

@@ -924,6 +924,7 @@ void ComputeRenderer3D::RenderFrameEye(int captureinfo[16], int eye)
 
         ComputeSpanVertices vertices {};
         int nverts = polygon->NumVertices;
+        int stereoEye = IsStereoScreenOverlay(*polygon) ? 0 : eye;
         s32 xmin = ScreenWidth, xmax = 0;
         s32 ytop = ScreenHeight, ybot = 0;
         for (int j = 0; j < nverts; j++)
@@ -939,7 +940,7 @@ void ComputeRenderer3D::RenderFrameEye(int captureinfo[16], int eye)
                 vertices[j].X = vertex->FinalPosition[0] * ScaleFactor;
                 vertices[j].Y = vertex->FinalPosition[1] * ScaleFactor;
             }
-            vertices[j].X += ComputeStereoShiftX(vertex->Position[3], ScaleFactor, EffectiveStereoSeparation, eye,
+            vertices[j].X += ComputeStereoShiftX(vertex->Position[3], ScaleFactor, EffectiveStereoSeparation, stereoEye,
                                                  StereoConvergence);
             vertices[j].Z = polygon->FinalZ[j];
             vertices[j].W = polygon->FinalW[j];

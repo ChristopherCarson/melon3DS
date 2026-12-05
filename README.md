@@ -47,6 +47,13 @@ effect more aggressively. This scene-based estimate is not a strict limit or a d
 camera-zoom detector, so adjust it for the game. Strength returns gradually as the
 scene changes.
 
+Screen-filling translucent mist/fade polygons with constant depth and vertices on
+the screen boundary are treated as flat overlays. They do not reduce adaptive
+strength, move convergence, or widen automatic edge cropping. This prevents
+screen-space mist (such as on Phantom Hourglass's Ghost Ship) from flattening the
+world behind it. This is a geometry heuristic, not a general fog detector;
+ordinary depth-based hardware fog and world-space translucent geometry are unchanged.
+
 Keep 2D in front of 3D (on by default) helps when the camera moves close, such as
 zoomed-in dialogue. The game's flat 2D elements, like text boxes and the HUD, sit at
 the screen plane, so close-up 3D would otherwise appear in front of them. This option
