@@ -842,6 +842,9 @@ struct RendererSettings
     int StereoAutoCropSettleFrames = 30;
     int StereoEdgeCrop = 0;
     bool StereoInset2D = false;
+    // keep a left and right copy of each display capture so dual-screen 3D
+    // stays stereoscopic instead of falling back to a flat image
+    bool StereoPerEyeCapture = true;
 };
 
 class Renderer

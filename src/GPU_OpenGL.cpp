@@ -148,10 +148,13 @@ bool GLRenderer::Init()
     glTexParams(GL_TEXTURE_2D_ARRAY, GL_REPEAT);
     glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGB5_A1, 256, 256, 2, 0, GL_RGBA, GL_UNSIGNED_SHORT_1_5_5_5_REV, nullptr);
 
-    glGenTextures(1, &CaptureVRAMTex);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureVRAMTex);
-    glTexParams(GL_TEXTURE_2D_ARRAY, GL_REPEAT);
-    glGenFramebuffers(1, &CaptureVRAMFB);
+    glGenTextures(NumCaptureViews, CaptureVRAMTex);
+    for (int i = 0; i < NumCaptureViews; i++)
+    {
+        glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureVRAMTex[i]);
+        glTexParams(GL_TEXTURE_2D_ARRAY, GL_REPEAT);
+    }
+    glGenFramebuffers(NumCaptureViews, CaptureVRAMFB);
 
     glGenTextures(2, FPOutputTex);
     for (int i = 0; i < 2; i++)
@@ -160,15 +163,18 @@ bool GLRenderer::Init()
         glTexParams(GL_TEXTURE_2D_ARRAY, GL_CLAMP_TO_EDGE);
     }
 
-    glGenTextures(1, &CaptureOutput256Tex);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex);
-    glTexParams(GL_TEXTURE_2D_ARRAY, GL_REPEAT);
-    glGenFramebuffers(4, CaptureOutput256FB);
+    glGenTextures(NumCaptureViews, CaptureOutput256Tex);
+    glGenTextures(NumCaptureViews, CaptureOutput128Tex);
+    for (int i = 0; i < NumCaptureViews; i++)
+    {
+        glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex[i]);
+        glTexParams(GL_TEXTURE_2D_ARRAY, GL_REPEAT);
+        glGenFramebuffers(4, CaptureOutput256FB[i]);
 
-    glGenTextures(1, &CaptureOutput128Tex);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput128Tex);
-    glTexParams(GL_TEXTURE_2D_ARRAY, GL_REPEAT);
-    glGenFramebuffers(16, CaptureOutput128FB);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput128Tex[i]);
+        glTexParams(GL_TEXTURE_2D_ARRAY, GL_REPEAT);
+        glGenFramebuffers(16, CaptureOutput128FB[i]);
+    }
 
     glGenTextures(1, &CaptureSyncTex);
     glBindTexture(GL_TEXTURE_2D, CaptureSyncTex);
@@ -260,16 +266,20 @@ GLRenderer::~GLRenderer()
 
     glDeleteFramebuffers(2, FPOutputFB);
     glDeleteTextures(1, &AuxInputTex);
-    glDeleteTextures(1, &CaptureVRAMTex);
+    glDeleteTextures(NumCaptureViews, CaptureVRAMTex);
+    glDeleteFramebuffers(NumCaptureViews, CaptureVRAMFB);
     glDeleteTextures(2, FPOutputTex);
 
     delete[] AuxInputBuffer[0];
     delete[] AuxInputBuffer[1];
 
-    glDeleteTextures(1, &CaptureOutput256Tex);
-    glDeleteFramebuffers(4, CaptureOutput256FB);
-    glDeleteTextures(1, &CaptureOutput128Tex);
-    glDeleteFramebuffers(16, CaptureOutput128FB);
+    glDeleteTextures(NumCaptureViews, CaptureOutput256Tex);
+    glDeleteTextures(NumCaptureViews, CaptureOutput128Tex);
+    for (int i = 0; i < NumCaptureViews; i++)
+    {
+        glDeleteFramebuffers(4, CaptureOutput256FB[i]);
+        glDeleteFramebuffers(16, CaptureOutput128FB[i]);
+    }
     glDeleteTextures(1, &CaptureSyncTex);
     glDeleteFramebuffers(1, &CaptureSyncFB);
 
@@ -335,8 +345,12 @@ void GLRenderer::SetRenderSettings(RendererSettings& settings)
     bool stereoTop = settings.StereoTop;
     bool stereoChanged = Stereo != stereo || StereoTop != stereoTop;
     bool scaleChanged = ScaleFactor != settings.ScaleFactor;
+    bool wantEyeCaptures = settings.StereoPerEyeCapture && (stereo || stereoTop);
+    bool eyeCapturesChanged = wantEyeCaptures != CaptureEyesAllocated;
     Stereo = stereo;
     StereoTop = stereoTop;
+    StereoPerEyeCapture = settings.StereoPerEyeCapture;
+    CaptureEyesAllocated = wantEyeCaptures;
     ManualStereoCrop = settings.StereoEdgeCrop;
     StereoInset2D = settings.StereoInset2D;
     if (StereoAutoCrop != settings.StereoAutoCrop)
@@ -349,6 +363,15 @@ void GLRenderer::SetRenderSettings(RendererSettings& settings)
     AutoCrop.SetSettleFrames(settings.StereoAutoCropSettleFrames);
     StereoHoldFrames = StereoHoldDuration;
     SetScaleFactor(settings.ScaleFactor);
+    if (eyeCapturesChanged && !scaleChanged)
+    {
+        for (int view = 1; view < NumCaptureViews; view++)
+        {
+            if (wantEyeCaptures) AllocateCaptureView(view);
+            else                 ReleaseCaptureView(view);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
     if (stereoChanged && !scaleChanged)
         AllocateOutputBuffers();
 
@@ -358,6 +381,7 @@ void GLRenderer::SetRenderSettings(RendererSettings& settings)
 
     rend2d = dynamic_cast<GLRenderer2D*>(Rend2D_B.get());
     rend2d->SetScaleFactor(settings.ScaleFactor);
+    rend2d->SetStereo(wantEyeCaptures);
 
     if (IsCompute)
     {
@@ -387,37 +411,58 @@ void GLRenderer::SetScaleFactor(int scale)
     ScreenW = 256 * scale;
     ScreenH = 192 * scale;
 
-    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex);
-    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, 256*ScaleFactor, 256*ScaleFactor, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-
-    for (int i = 0; i < 4; i++)
+    for (int view = 0; view < NumCaptureViews; view++)
     {
-        glBindFramebuffer(GL_FRAMEBUFFER, CaptureOutput256FB[i]);
-        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, CaptureOutput256Tex, 0, i);
-        glDrawBuffer(GL_COLOR_ATTACHMENT0);
+        if (view == 0 || CaptureEyesAllocated)
+            AllocateCaptureView(view);
+        else
+            ReleaseCaptureView(view);
     }
-
-    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput128Tex);
-    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, 128*ScaleFactor, 128*ScaleFactor, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-
-    for (int i = 0; i < 16; i++)
-    {
-        glBindFramebuffer(GL_FRAMEBUFFER, CaptureOutput128FB[i]);
-        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, CaptureOutput128Tex, 0, i);
-        glDrawBuffer(GL_COLOR_ATTACHMENT0);
-    }
-
-    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureVRAMTex);
-    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, 256*ScaleFactor, 256*ScaleFactor, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-
-    glBindFramebuffer(GL_FRAMEBUFFER, CaptureVRAMFB);
-    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, CaptureVRAMTex, 0, 0);
-    glReadBuffer(GL_COLOR_ATTACHMENT0);
-    glDrawBuffer(GL_COLOR_ATTACHMENT0);
 
     AllocateOutputBuffers();
 
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void GLRenderer::AllocateCaptureView(int view)
+{
+    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex[view]);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, 256*ScaleFactor, 256*ScaleFactor, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    for (int i = 0; i < 4; i++)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, CaptureOutput256FB[view][i]);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, CaptureOutput256Tex[view], 0, i);
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);
+    }
+
+    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput128Tex[view]);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, 128*ScaleFactor, 128*ScaleFactor, 16, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    for (int i = 0; i < 16; i++)
+    {
+        glBindFramebuffer(GL_FRAMEBUFFER, CaptureOutput128FB[view][i]);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, CaptureOutput128Tex[view], 0, i);
+        glDrawBuffer(GL_COLOR_ATTACHMENT0);
+    }
+
+    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureVRAMTex[view]);
+    glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, 256*ScaleFactor, 256*ScaleFactor, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, CaptureVRAMFB[view]);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, CaptureVRAMTex[view], 0, 0);
+    glReadBuffer(GL_COLOR_ATTACHMENT0);
+    glDrawBuffer(GL_COLOR_ATTACHMENT0);
+}
+
+void GLRenderer::ReleaseCaptureView(int view)
+{
+    // Zero-sized storage frees the per-eye capture memory while stereo or the option is off.
+    for (GLuint tex : {CaptureOutput256Tex[view], CaptureOutput128Tex[view], CaptureVRAMTex[view]})
+    {
+        glBindTexture(GL_TEXTURE_2D_ARRAY, tex);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, 0, 0, 0, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    }
 }
 
 void GLRenderer::AllocateOutputBuffers()
@@ -442,7 +487,7 @@ int GLRenderer::StereoViews() const
 {
     if (!Stereo && !StereoTop)
         return StereoView_Center;
-    if (CaptureFallback.Active())
+    if (FlatCaptureFallback())
         return StereoView_Center;
     if (StereoHoldFrames > 0)
         return StereoView_Center | StereoView_Eyes;
@@ -458,7 +503,7 @@ void GLRenderer::UpdateStereoCrop(double separation, double convergence, int vie
     const auto& main = GPU.GPU2D_A;
     bool mainOnStereoScreen = GPU.ScreenSwap ? StereoTop : Stereo;
     bool stereoSceneVisible = (views & StereoView_Eyes) && mainOnStereoScreen &&
-                              !CaptureFallback.Active() && main.Enabled && !main.ForcedBlank &&
+                              !FlatCaptureFallback() && main.Enabled && !main.ForcedBlank &&
                               ((main.DispCnt >> 16) & 3) == 1 &&
                               (main.DispCnt & (1 << 3)) && (main.LayerEnable & 1) &&
                               GPU.GPU3D.RenderNumPolygons > 0;
@@ -467,7 +512,8 @@ void GLRenderer::UpdateStereoCrop(double separation, double convergence, int vie
     bool hold = StereoInset2D && !stereoSceneVisible;
     if (views & StereoView_Eyes)
         CurrentStereoCrop = AutoCrop.Update(GPU.GPU3D.RenderPolygonRAM.data(),
-                                            GPU.GPU3D.RenderNumPolygons, separation, convergence, hold);
+                                            GPU.GPU3D.RenderNumPolygons, separation, convergence, hold,
+                                            DualScreen3D());
     else
         CurrentStereoCrop = AutoCrop.Update(nullptr, 0, 0.0, 0.0, hold);
 }
@@ -699,9 +745,10 @@ void GLRenderer::RenderScreen(int ystart, int yend)
 
         glActiveTexture(GL_TEXTURE2);
         u32 modeA = (DispCntA >> 16) & 0x3;
-        if ((modeA == 2) && (vramcap != -1))
+        bool captureDisplay = (modeA == 2) && (vramcap != -1);
+        if (captureDisplay)
         {
-            glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex);
+            glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex[0]);
             FinalPassConfig.uAuxLayer = vramcap >> 2;
             FinalPassConfig.uAuxColorFactor = 63.75f;
         }
@@ -722,6 +769,8 @@ void GLRenderer::RenderScreen(int ystart, int yend)
         if (Stereo || StereoTop)
         {
             int inset = Stereo2DInset();
+            // The sub engine has its own eye views while it shows a per-eye capture.
+            bool subEyes = dynamic_cast<GLRenderer2D*>(Rend2D_B.get())->EyeOutputsRendered;
             glUniform1f(FPInsetULoc, static_cast<float>(inset));
             const GLenum stereoBuffers[] = {
                 StereoTop ? GLenum(GL_COLOR_ATTACHMENT0) : GLenum(GL_NONE),
@@ -736,7 +785,14 @@ void GLRenderer::RenderScreen(int ystart, int yend)
                 if (Stereo)
                     glFramebufferTextureLayer(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, FPOutputTex[backbuf], 0, eye + 2);
                 glActiveTexture(GL_TEXTURE0);
-                glBindTexture(GL_TEXTURE_2D, CaptureFallback.Active() && !inset ? OutputTex2D[0] : StereoTex2D[eye]);
+                glBindTexture(GL_TEXTURE_2D, FlatCaptureFallback() && !inset ? OutputTex2D[0] : StereoTex2D[0][eye]);
+                glActiveTexture(GL_TEXTURE1);
+                glBindTexture(GL_TEXTURE_2D, subEyes ? StereoTex2D[1][eye] : OutputTex2D[1]);
+                if (captureDisplay && CaptureEyesActive())
+                {
+                    glActiveTexture(GL_TEXTURE2);
+                    glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex[CaptureView(eye)]);
+                }
                 glDrawArrays(GL_TRIANGLES, 0, 2*3);
             }
             if (StereoTop)
@@ -781,6 +837,16 @@ void GLRenderer::VBlankEnd()
 
 void GLRenderer::DoCapture(int ystart, int yend)
 {
+    DoCaptureView(0, ystart, yend);
+    if (CaptureEyesActive())
+    {
+        DoCaptureView(1, ystart, yend);
+        DoCaptureView(2, ystart, yend);
+    }
+}
+
+void GLRenderer::DoCaptureView(int view, int ystart, int yend)
+{
     u32 dispcnt = DispCntA;
     u32 capcnt = CaptureCnt;
     u32 dispmode = (dispcnt >> 16) & 0x3;
@@ -817,9 +883,13 @@ void GLRenderer::DoCapture(int ystart, int yend)
 
     glUseProgram(CaptureShader);
 
+    // Eye captures read the eye views, unless they were not rendered this frame.
+    bool eyeInput = view > 0 && (StereoViews() & StereoView_Eyes);
     GLuint inputA;
     if (srcA)
-        inputA = OutputTex3D;
+        inputA = eyeInput ? StereoTex3D[view - 1] : OutputTex3D;
+    else if (eyeInput)
+        inputA = Stereo2DInset() ? StereoTex2DRaw[view - 1] : StereoTex2D[0][view - 1];
     else
         inputA = OutputTex2D[0];
 
@@ -846,8 +916,8 @@ void GLRenderer::DoCapture(int ystart, int yend)
                 Log(LogLevel::Error, "GPU_OpenGL: MISMATCHED VRAM OFFSETS ON SAME BANK!!! bank=%d src=%d dst=%d\n",
                        dstblock, srcBoffset, dstoffset);
 
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, CaptureOutput256FB[srcBblock]);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CaptureVRAMFB);
+            glBindFramebuffer(GL_READ_FRAMEBUFFER, CaptureOutput256FB[view][srcBblock]);
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CaptureVRAMFB[view]);
 
             if (blitY1 > 256)
             {
@@ -867,13 +937,13 @@ void GLRenderer::DoCapture(int ystart, int yend)
                                   GL_COLOR_BUFFER_BIT, GL_NEAREST);
             }
 
-            inputB = CaptureVRAMTex;
+            inputB = CaptureVRAMTex[view];
             layerB = 0;
         }
         else
         {
             // if it's a different bank, we can just use it as-is
-            inputB = CaptureOutput256Tex;
+            inputB = CaptureOutput256Tex[view];
             layerB = srcBblock;
         }
 
@@ -883,12 +953,12 @@ void GLRenderer::DoCapture(int ystart, int yend)
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     if (capsize == 0)
     {
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CaptureOutput128FB[(dstblock << 2) | dstoffset]);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CaptureOutput128FB[view][(dstblock << 2) | dstoffset]);
         glViewport(0, 0, 128*ScaleFactor, 128*ScaleFactor);
     }
     else
     {
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CaptureOutput256FB[dstblock]);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, CaptureOutput256FB[view][dstblock]);
         glViewport(0, 0, 256*ScaleFactor, 256*ScaleFactor);
     }
 
@@ -1001,9 +1071,9 @@ void GLRenderer::DownscaleCapture(int width, int height, int layer)
 
     glActiveTexture(GL_TEXTURE0);
     if (width == 128)
-        glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput128Tex);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput128Tex[0]);
     else
-        glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, CaptureOutput256Tex[0]);
     glUniform1i(CapDownInputLayerULoc, layer);
 
     glBindBuffer(GL_ARRAY_BUFFER, RectVtxBuffer);

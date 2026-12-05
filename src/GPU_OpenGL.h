@@ -74,9 +74,12 @@ private:
     GLuint OutputTex3D {};
     GLuint StereoTex3D[2] {};
     GLuint OutputTex2D[2] {};
-    GLuint StereoTex2D[2] {};
+    GLuint StereoTex2D[2][2] {}; // [engine][eye]
+    GLuint StereoTex2DRaw[2] {}; // main engine eye views before the stereo inset
     bool Stereo {};
     bool StereoTop {};
+    bool StereoPerEyeCapture {};
+    bool CaptureEyesAllocated {};
     bool StereoAutoCrop {};
     bool StereoInset2D {};
     int ManualStereoCrop {};
@@ -100,6 +103,18 @@ private:
     StereoCaptureFallback CaptureFallback;
     bool CaptureSeenThisFrame {};
     int StereoViews() const;
+
+    // Display captures are kept for the center view and for each eye (views 1 and 2),
+    // so a captured 3D scene shown on the other screen keeps its stereo depth.
+    static constexpr int NumCaptureViews = 3;
+    bool CaptureEyesActive() const { return StereoPerEyeCapture && CaptureEyesAllocated && (Stereo || StereoTop); }
+    int CaptureView(int eye) const { return CaptureEyesActive() ? eye + 1 : 0; }
+    // Without per-eye captures, alternating stereo and captured 2D frames shows as
+    // ghosting, so rapid dual-screen 3D is displayed flat instead.
+    bool FlatCaptureFallback() const { return !StereoPerEyeCapture && CaptureFallback.Active(); }
+    // Rapid screen swaps with captures: each screen alternates between a live 3D scene
+    // and a captured copy of the other scene.
+    bool DualScreen3D() const { return CaptureEyesActive() && CaptureFallback.Active(); }
 
     struct sFinalPassConfig
     {
@@ -126,8 +141,8 @@ private:
     GLuint AuxInputTex {};                 // aux input (VRAM and mainmem FIFO)
 
     // texture/fb for display capture VRAM input
-    GLuint CaptureVRAMTex {};
-    GLuint CaptureVRAMFB {};
+    GLuint CaptureVRAMTex[NumCaptureViews] {};
+    GLuint CaptureVRAMFB[NumCaptureViews] {};
 
     GLuint FPOutputTex[2] {};               // final output
     GLuint FPOutputFB[2] {};
@@ -151,10 +166,10 @@ private:
     GLuint CaptureVtxBuffer {};
     GLuint CaptureVtxArray {};
 
-    GLuint CaptureOutput256FB[4] {};
-    GLuint CaptureOutput256Tex {};
-    GLuint CaptureOutput128FB[16] {};
-    GLuint CaptureOutput128Tex {};
+    GLuint CaptureOutput256FB[NumCaptureViews][4] {};
+    GLuint CaptureOutput256Tex[NumCaptureViews] {};
+    GLuint CaptureOutput128FB[NumCaptureViews][16] {};
+    GLuint CaptureOutput128Tex[NumCaptureViews] {};
 
     GLuint CapDownShader {};
     GLint CapDownInputLayerULoc {};
@@ -176,9 +191,12 @@ private:
 
     void SetScaleFactor(int scale);
     void AllocateOutputBuffers();
+    void AllocateCaptureView(int view);
+    void ReleaseCaptureView(int view);
 
     void RenderScreen(int ystart, int yend);
     void DoCapture(int ystart, int yend);
+    void DoCaptureView(int view, int ystart, int yend);
     void DownscaleCapture(int width, int height, int layer);
 };
 

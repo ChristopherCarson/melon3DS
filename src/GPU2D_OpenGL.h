@@ -78,6 +78,7 @@ private:
     GLint CompositorScaleULoc {};
     GLint CompositorInsetULoc {};
     GLint CompositorInset3DULoc {};
+    GLint CompositorStretch3DULoc {};
 
     // base index for a BG layer within the BG texture arrays
     // based on BG type and size
@@ -110,15 +111,26 @@ private:
     GLuint OBJLayerFB {};
     GLuint OBJLayerTex {};
     GLuint OBJDepthTex {};
+    // Sprite layers drawn from each eye's display captures (see SpritesUseCapture).
+    GLuint OBJLayerFBEye[2] {};
+    GLuint OBJLayerTexEye[2] {};
+    bool SpritesUseCapture {};
 
     GLuint OutputFB {};
     GLuint OutputTex {};
     GLuint StereoOutputFB[2] {};
     GLuint StereoOutputTex[2] {};
+    // Eye outputs without the stereo inset, rendered only for display captures.
+    GLuint StereoRawFB[2] {};
+    GLuint StereoRawTex[2] {};
     bool Stereo {};
+    // Whether the last RenderScreen produced separate eye outputs for this engine.
+    bool EyeOutputsRendered {};
 
     void AllocateStereoOutputs();
-    void RenderScreenOutput(int ystart, int yend, GLuint framebuffer, GLuint tex3d, int inset, bool inset3D);
+    bool ShowsCapture() const;
+    void RenderScreenOutput(int ystart, int yend, GLuint framebuffer, GLuint tex3d, int inset, bool inset3D,
+                            int captureView, int stretch3D = 0);
 
     // std140 compliant config struct for the layer shader
     struct sLayerConfig
@@ -230,6 +242,7 @@ private:
     void PrerenderLayer(int layer);
 
     void DoRenderSprites(int line);
+    void RenderSpriteLayer(int ystart, int yend, GLuint framebuffer, int captureView);
     void RenderSprites(bool window, int ystart, int yend);
 
     void RenderScreen(int ystart, int yend);

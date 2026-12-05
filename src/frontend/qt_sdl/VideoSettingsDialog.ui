@@ -107,7 +107,7 @@
         </item>
        </layout>
       </item>
-      <item row="15" column="0">
+      <item row="16" column="0">
        <layout class="QHBoxLayout" name="upscaleFilterLayout">
         <item>
          <widget class="QLabel" name="labelUpscaleFilter">
@@ -140,7 +140,7 @@
         </item>
        </layout>
       </item>
-      <item row="16" column="0">
+      <item row="17" column="0">
        <widget class="QCheckBox" name="cbHQ4x2DOnly">
         <property name="toolTip">
          <string>Apply the upscaling filter only to 2D graphics (backgrounds, sprites, text) and keep 3D models sharp.</string>
@@ -278,6 +278,16 @@
         </property>
         <property name="text">
          <string>Fit 2D graphics inside stereo crop</string>
+        </property>
+       </widget>
+      </item>
+      <item row="15" column="0">
+       <widget class="QCheckBox" name="cbStereoPerEyeCapture">
+        <property name="toolTip">
+         <string>Keep a left and right copy of each display capture, so games that show 3D on both screens stay stereoscopic. When disabled, such scenes are shown flat to avoid ghosting. Uses more graphics memory and renders every eye view while a game uses display capture.</string>
+        </property>
+        <property name="text">
+         <string>Stereo for dual-screen 3D (per-eye capture)</string>
         </property>
        </widget>
       </item>

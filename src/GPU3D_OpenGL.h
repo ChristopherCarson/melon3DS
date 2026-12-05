@@ -174,6 +174,7 @@ private:
     double EffectiveStereoSeparation = 16.0;
     AdaptiveStereo StereoAdapter;
     float StereoShift {};
+    int CaptureView {}; // display capture copy sampled by captured-texture polygons
     int ScreenW {}, ScreenH {};
 
     GLuint ColorBufferTex {}, StereoColorBufferTex[2] {}, DepthBufferTex {}, AttrBufferTex {};

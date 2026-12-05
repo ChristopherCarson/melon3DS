@@ -197,6 +197,17 @@ int main()
     crop.Reset();
     assert(crop.Update(nullptr, 0, 0.0, 0.0, true) == 0);
 
+    // Dual-screen 3D alternates scenes every frame. Without help, the crop only
+    // follows the narrower scene; alternating mode covers the wider one as well.
+    for (int i = 0; i < 200; i++)
+        crop.Update(polygons, 1, (i & 1) ? 40.0 : 10.0, 0.0);
+    assert(crop.Update(polygons, 1, 10.0, 0.0) == 9);
+    crop.Reset();
+    for (int i = 0; i < 200; i++)
+        crop.Update(polygons, 1, (i & 1) ? 40.0 : 10.0, 0.0, false, true);
+    assert(crop.Update(polygons, 1, 10.0, 0.0, false, true) == 31);
+    crop.Reset();
+
     ComputeSpanVertices vertices {};
     vertices[0] = {-100, 0, 100, 100, {0, 10, 20}, {0, 10}};
     vertices[1] = {100, 0, 300, 200, {90, 100, 110}, {90, 100}};

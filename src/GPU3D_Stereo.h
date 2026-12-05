@@ -72,6 +72,7 @@ public:
     {
         crop = 0.0;
         target = 0.0;
+        previousDesired = 0.0;
         recent.fill(0.0);
         recentIndex = 0;
     }
@@ -86,8 +87,10 @@ public:
         recentIndex = 0;
     }
 
+    // With alternating, consecutive frames show different scenes (dual-screen 3D),
+    // so each frame also covers the previous frame's width.
     int Update(const Polygon* const* polygons, u32 count, double separation, double convergence,
-               bool hold = false)
+               bool hold = false, bool alternating = false)
     {
         if (hold)
             return static_cast<int>(std::ceil(crop));
@@ -114,6 +117,10 @@ public:
 
         // One extra native pixel covers edge rounding and display filtering.
         double desired = widest > 0.0 ? std::min(64.0, std::ceil(widest) + 1.0) : 0.0;
+        double scene = desired;
+        if (alternating)
+            desired = std::max(desired, previousDesired);
+        previousDesired = scene;
         recent[recentIndex] = desired;
         recentIndex = (recentIndex + 1) % settleFrames;
         // Camera transitions can briefly report very different edge widths. Only
@@ -133,6 +140,7 @@ private:
     int settleFrames = DefaultSettleFrames;
     double crop = 0.0;
     double target = 0.0;
+    double previousDesired = 0.0;
     std::array<double, MaxSettleFrames> recent {};
     size_t recentIndex = 0;
 };

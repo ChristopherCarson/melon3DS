@@ -105,9 +105,18 @@ geometry to that screen; 2D content appears identically in both eyes.
 Keyboard and joystick shortcuts for toggling each screen's SBS 3D can be assigned
 under Config > Input and hotkeys > General hotkeys. Each shortcut operates independently.
 
-The renderer detects rapid screen swaps near display capture as a sign of dual-screen
-3D and temporarily uses the same flat image for both eyes to reduce stereo ghosting.
-This heuristic may not recognize every game. Stereo returns shortly after swapping stops.
+Games that show 3D on both screens (for example Phantom Hourglass's title screen) render
+one scene per frame and display the other from a display capture. With Stereo for
+dual-screen 3D (per-eye capture) enabled (the default), melonDS keeps a left and right copy
+of each capture, so both screens stay stereoscopic. This uses additional graphics memory
+(roughly 2x the capture buffers) and renders every eye view while a game uses display
+capture. Captures drawn through sprites remain flat. If a game misbehaves, disable the
+option: the renderer then detects
+rapid screen swaps near display capture as a sign of dual-screen 3D and temporarily uses
+the same flat image for both eyes to reduce stereo ghosting. This heuristic may not
+recognize every game. Stereo returns shortly after swapping stops. With per-eye capture,
+automatic stereo edge crop covers the wider of the two alternating scenes, and the
+captured copy of each scene keeps the same crop and 2D inset as its live view.
 
 This experimental mode renders two views of directly displayed 3D geometry. 2D layers
 and display captures remain flat, and geometry clipped by the original DS view can be

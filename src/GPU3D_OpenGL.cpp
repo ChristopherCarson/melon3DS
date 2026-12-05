@@ -960,9 +960,9 @@ void GLRenderer3D::RenderSceneChunk(int y, int h)
     glBindVertexArray(VertexArrayID);
 
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput128Tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput128Tex[CaptureView]);
     glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput256Tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput256Tex[CaptureView]);
 
     glActiveTexture(GL_TEXTURE0);
 
@@ -1440,6 +1440,7 @@ void GLRenderer3D::RenderFrameEye(int captureinfo[16], int eye)
 {
     float shift = static_cast<float>(1.5 * EffectiveStereoSeparation);
     StereoShift = eye == 1 ? shift : eye == 2 ? -shift : 0.0f;
+    CaptureView = eye ? Parent.CaptureView(eye - 1) : 0;
     CurShaderID = -1;
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);

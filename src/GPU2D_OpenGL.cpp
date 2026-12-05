@@ -156,6 +156,7 @@ bool GLRenderer2D::InitShaders()
     CompositorScaleULoc = glGetUniformLocation(CompositorShader, "uScaleFactor");
     CompositorInsetULoc = glGetUniformLocation(CompositorShader, "uStereoInset");
     CompositorInset3DULoc = glGetUniformLocation(CompositorShader, "uStereoInset3D");
+    CompositorStretch3DULoc = glGetUniformLocation(CompositorShader, "uStereoStretch3D");
 
     // generate mosaic lookup texture
 
@@ -195,6 +196,7 @@ bool GLRenderer2D::InitShaders(GLRenderer2D& other)
     CompositorScaleULoc = other.CompositorScaleULoc;
     CompositorInsetULoc = other.CompositorInsetULoc;
     CompositorInset3DULoc = other.CompositorInset3DULoc;
+    CompositorStretch3DULoc = other.CompositorStretch3DULoc;
 
     MosaicTex = other.MosaicTex;
 
@@ -319,6 +321,13 @@ bool GLRenderer2D::Init()
 
     glGenFramebuffers(1, &OBJLayerFB);
 
+    glGenTextures(2, OBJLayerTexEye);
+    glGenFramebuffers(2, OBJLayerFBEye);
+    for (int i = 0; i < 2; i++)
+    {
+        glBindTexture(GL_TEXTURE_2D_ARRAY, OBJLayerTexEye[i]);
+        glDefaultTexParams(GL_TEXTURE_2D_ARRAY);
+    }
     // generate texture for the compositor output
 
     glGenTextures(1, &OutputTex);
@@ -329,16 +338,20 @@ bool GLRenderer2D::Init()
 
     Parent.OutputTex2D[GPU2D.Num] = OutputTex;
 
-    if (GPU2D.Num == 0)
+    glGenTextures(2, StereoOutputTex);
+    glGenFramebuffers(2, StereoOutputFB);
+    glGenTextures(2, StereoRawTex);
+    glGenFramebuffers(2, StereoRawFB);
+    for (int i = 0; i < 2; i++)
     {
-        glGenTextures(2, StereoOutputTex);
-        glGenFramebuffers(2, StereoOutputFB);
-        for (int i = 0; i < 2; i++)
-        {
-            glBindTexture(GL_TEXTURE_2D, StereoOutputTex[i]);
-            glDefaultTexParams(GL_TEXTURE_2D);
-            Parent.StereoTex2D[i] = StereoOutputTex[i];
-        }
+        glBindTexture(GL_TEXTURE_2D, StereoOutputTex[i]);
+        glDefaultTexParams(GL_TEXTURE_2D);
+        Parent.StereoTex2D[GPU2D.Num][i] = StereoOutputTex[i];
+
+        glBindTexture(GL_TEXTURE_2D, StereoRawTex[i]);
+        glDefaultTexParams(GL_TEXTURE_2D);
+        if (GPU2D.Num == 0)
+            Parent.StereoTex2DRaw[i] = StereoRawTex[i];
     }
 
     // generate UBOs
@@ -406,11 +419,15 @@ GLRenderer2D::~GLRenderer2D()
     glDeleteTextures(1, &OBJLayerTex);
     glDeleteTextures(1, &OBJDepthTex);
     glDeleteFramebuffers(1, &OBJLayerFB);
+    glDeleteTextures(2, OBJLayerTexEye);
+    glDeleteFramebuffers(2, OBJLayerFBEye);
 
     glDeleteTextures(1, &OutputTex);
     glDeleteFramebuffers(1, &OutputFB);
     glDeleteTextures(2, StereoOutputTex);
     glDeleteFramebuffers(2, StereoOutputFB);
+    glDeleteTextures(2, StereoRawTex);
+    glDeleteFramebuffers(2, StereoRawFB);
 
     glDeleteBuffers(1, &ScanlineConfigUBO);
     glDeleteBuffers(1, &SpriteScanlineConfigUBO);
@@ -453,8 +470,7 @@ void GLRenderer2D::Reset()
     memset(OAM, 0, sizeof(OAM));
     NumSprites = 0;
     SpriteUseMosaic = false;
-
-    SpriteDispCnt = 0;
+    SpritesUseCapture = false;
     SpriteConfigDirty = true;
     SpriteDirty = true;
 
@@ -514,6 +530,7 @@ void GLRenderer2D::SetStereo(bool enabled)
 
 void GLRenderer2D::AllocateStereoOutputs()
 {
+    const GLenum fbassign2[] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
     for (int i = 0; i < 2; i++)
     {
         glBindTexture(GL_TEXTURE_2D, StereoOutputTex[i]);
@@ -521,6 +538,23 @@ void GLRenderer2D::AllocateStereoOutputs()
         glBindFramebuffer(GL_FRAMEBUFFER, StereoOutputFB[i]);
         glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, StereoOutputTex[i], 0);
         glDrawBuffer(GL_COLOR_ATTACHMENT0);
+
+        if (GPU2D.Num == 0)
+        {
+            glBindTexture(GL_TEXTURE_2D, StereoRawTex[i]);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, ScreenW, ScreenH, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+            glBindFramebuffer(GL_FRAMEBUFFER, StereoRawFB[i]);
+            glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, StereoRawTex[i], 0);
+            glDrawBuffer(GL_COLOR_ATTACHMENT0);
+        }
+
+        glBindTexture(GL_TEXTURE_2D_ARRAY, OBJLayerTexEye[i]);
+        glTexImage3D(GL_TEXTURE_2D_ARRAY, 0, GL_RGBA, ScreenW, ScreenH, 2, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindFramebuffer(GL_FRAMEBUFFER, OBJLayerFBEye[i]);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, OBJLayerTexEye[i], 0, 0);
+        glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, OBJLayerTexEye[i], 0, 1);
+        glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, OBJDepthTex, 0);
+        glDrawBuffers(2, fbassign2);
     }
 }
 
@@ -816,6 +850,7 @@ void GLRenderer2D::UpdateAndRender(int line)
         // TODO make this only do it over the required subsection?
         NumSprites = 0;
         SpriteUseMosaic = false;
+        SpritesUseCapture = false;
         UpdateOAM(0, 192);
 
         glActiveTexture(GL_TEXTURE0);
@@ -1493,6 +1528,7 @@ void GLRenderer2D::UpdateOAM(int ystart, int yend)
 
                 if (capblock != -1)
                 {
+                    SpritesUseCapture = true;
                     if (!is256)
                     {
                         sprcfg.Type = 3;
@@ -1659,6 +1695,18 @@ void GLRenderer2D::DoRenderSprites(int line)
     int ystart = LastSpriteLine;
     int yend = line;
 
+    RenderSpriteLayer(ystart, yend, OBJLayerFB, 0);
+
+    // Sprites showing a display capture (dual-screen 3D) must show each eye's own capture.
+    if (SpritesUseCapture && Stereo && Parent.CaptureEyesActive())
+    {
+        for (int eye = 0; eye < 2; eye++)
+            RenderSpriteLayer(ystart, yend, OBJLayerFBEye[eye], Parent.CaptureView(eye));
+    }
+}
+
+void GLRenderer2D::RenderSpriteLayer(int ystart, int yend, GLuint framebuffer, int captureView)
+{
     glUseProgram(SpriteShader);
 
     glDisable(GL_DEPTH_TEST);
@@ -1675,17 +1723,17 @@ void GLRenderer2D::DoRenderSprites(int line)
                     &SpriteScanlineConfig.uMosaicLine[ystart]);
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, OBJLayerFB);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
     glViewport(0, 0, ScreenW, ScreenH);
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, SpriteTex);
 
     glActiveTexture(GL_TEXTURE1);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput128Tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput128Tex[captureView]);
 
     glActiveTexture(GL_TEXTURE2);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput256Tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput256Tex[captureView]);
 
     glEnable(GL_SCISSOR_TEST);
     glScissor(0, ystart * ScaleFactor, ScreenW, (yend-ystart) * ScaleFactor);
@@ -1806,10 +1854,25 @@ void GLRenderer2D::RenderScreen(int ystart, int yend)
         UpdateCompositorConfig();
     }
 
-    int views = Stereo ? Parent.StereoViews() : GLRenderer::StereoView_Center;
-    int inset = Stereo ? Parent.Stereo2DInset() : 0;
+    int views, inset;
+    if (GPU2D.Num == 0)
+    {
+        views = Stereo ? Parent.StereoViews() : GLRenderer::StereoView_Center;
+        inset = Stereo ? Parent.Stereo2DInset() : 0;
+    }
+    else
+    {
+        // The sub engine only needs eye views while it shows a per-eye display capture.
+        // The final pass applies the stereo inset to it, so it is not inset here.
+        views = GLRenderer::StereoView_Center;
+        if (Stereo && Parent.CaptureEyesActive() && (ShowsCapture() || SpritesUseCapture))
+            views |= GLRenderer::StereoView_Eyes;
+        inset = 0;
+    }
+    EyeOutputsRendered = GPU2D.Num != 0 && (views & GLRenderer::StereoView_Eyes);
+
     if (views & GLRenderer::StereoView_Center)
-        RenderScreenOutput(ystart, yend, OutputFB, Parent.OutputTex3D, 0, false);
+        RenderScreenOutput(ystart, yend, OutputFB, Parent.OutputTex3D, 0, false, 0);
     if ((views & GLRenderer::StereoView_Eyes) || inset)
     {
         bool flat3D = !(views & GLRenderer::StereoView_Eyes);
@@ -1817,13 +1880,34 @@ void GLRenderer2D::RenderScreen(int ystart, int yend)
         {
             GLuint tex3d = flat3D ? Parent.OutputTex3D : Parent.StereoTex3D[eye];
             // Flat dual-screen 3D alternates with captured 2D frames, so both must be inset.
-            RenderScreenOutput(ystart, yend, StereoOutputFB[eye], tex3d, inset, flat3D);
+            RenderScreenOutput(ystart, yend, StereoOutputFB[eye], tex3d, inset, flat3D,
+                               flat3D ? 0 : Parent.CaptureView(eye));
+        }
+
+        // The final pass squeezes a display capture shown on the other screen as a whole.
+        // Capture the 2D layers unsqueezed and the 3D layer stretched over the visible
+        // window, so the result matches this live view: 3D at its original width, 2D inset.
+        if (inset && !flat3D && GPU2D.Num == 0 && GPU.CaptureEnable && Parent.CaptureEyesActive())
+        {
+            for (int eye = 0; eye < 2; eye++)
+                RenderScreenOutput(ystart, yend, StereoRawFB[eye], Parent.StereoTex3D[eye], 0, false,
+                                   Parent.CaptureView(eye), inset);
         }
     }
 }
 
+bool GLRenderer2D::ShowsCapture() const
+{
+    for (int layer = 2; layer < 4; layer++)
+    {
+        if ((DispCnt & (1 << (8 + layer))) && LayerConfig.uBGConfig[layer].Type >= 7)
+            return true;
+    }
+    return false;
+}
+
 void GLRenderer2D::RenderScreenOutput(int ystart, int yend, GLuint framebuffer, GLuint tex3d, int inset,
-                                      bool inset3D)
+                                      bool inset3D, int captureView, int stretch3D)
 {
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, framebuffer);
@@ -1860,6 +1944,7 @@ void GLRenderer2D::RenderScreenOutput(int ystart, int yend, GLuint framebuffer, 
     glUseProgram(CompositorShader);
     glUniform1f(CompositorInsetULoc, static_cast<float>(inset));
     glUniform1i(CompositorInset3DULoc, inset3D);
+    glUniform1f(CompositorStretch3DULoc, static_cast<float>(stretch3D));
 
     glBindBufferBase(GL_UNIFORM_BUFFER, 20, LayerConfigUBO);
     glBindBufferBase(GL_UNIFORM_BUFFER, 22, ScanlineConfigUBO);
@@ -1880,13 +1965,15 @@ void GLRenderer2D::RenderScreenOutput(int ystart, int yend, GLuint framebuffer, 
     }
 
     glActiveTexture(GL_TEXTURE4);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, OBJLayerTex);
+    // Per-eye sprite layers exist only while sprites show a display capture.
+    bool eyeSprites = captureView > 0 && SpritesUseCapture;
+    glBindTexture(GL_TEXTURE_2D_ARRAY, eyeSprites ? OBJLayerTexEye[captureView - 1] : OBJLayerTex);
 
     glActiveTexture(GL_TEXTURE5);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput128Tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput128Tex[captureView]);
 
     glActiveTexture(GL_TEXTURE6);
-    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput256Tex);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput256Tex[captureView]);
 
     glActiveTexture(GL_TEXTURE7);
     glBindTexture(GL_TEXTURE_2D, MosaicTex);

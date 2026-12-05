@@ -1220,10 +1220,11 @@ void ComputeRenderer3D::RenderFrameEye(int captureinfo[16], int eye)
         glDispatchComputeIndirect(offsetof(BinResultHeader, SortWorkWorkCount));
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT | GL_COMMAND_BARRIER_BIT);
 
+        int captureView = eye ? Parent.CaptureView(eye - 1) : 0;
         glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput128Tex);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput128Tex[captureView]);
         glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput256Tex);
+        glBindTexture(GL_TEXTURE_2D_ARRAY, Parent.CaptureOutput256Tex[captureView]);
 
         glActiveTexture(GL_TEXTURE0);
 
