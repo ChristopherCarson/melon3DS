@@ -350,6 +350,7 @@ void GLRenderer::SetRenderSettings(RendererSettings& settings)
     Stereo = stereo;
     StereoTop = stereoTop;
     StereoPerEyeCapture = settings.StereoPerEyeCapture;
+    StereoApproximateCenter = settings.StereoApproximateCenter;
     CaptureEyesAllocated = wantEyeCaptures;
     ManualStereoCrop = settings.StereoEdgeCrop;
     StereoInset2D = settings.StereoInset2D;
@@ -495,6 +496,16 @@ int GLRenderer::StereoViews() const
     // the main engine (with 3D) is on the top screen when ScreenSwap is set
     bool mainOnStereoScreen = GPU.ScreenSwap ? StereoTop : Stereo;
     return mainOnStereoScreen ? StereoView_Eyes : StereoView_Center;
+}
+
+int GLRenderer::Stereo3DViews() const
+{
+    int views = StereoViews();
+    // Keep the 2D center and capture passes; only their 3D input is substituted.
+    if ((views & StereoView_Eyes) &&
+        CaptureFallback.ApproximateCenter(StereoApproximateCenter, Stereo && StereoTop, CaptureEyesActive()))
+        views &= ~StereoView_Center;
+    return views;
 }
 
 void GLRenderer::UpdateStereoCrop(double separation, double convergence, int views)

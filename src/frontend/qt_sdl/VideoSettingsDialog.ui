@@ -107,7 +107,7 @@
         </item>
        </layout>
       </item>
-      <item row="16" column="0">
+      <item row="17" column="0">
        <layout class="QHBoxLayout" name="upscaleFilterLayout">
         <item>
          <widget class="QLabel" name="labelUpscaleFilter">
@@ -140,7 +140,7 @@
         </item>
        </layout>
       </item>
-      <item row="17" column="0">
+      <item row="18" column="0">
        <widget class="QCheckBox" name="cbHQ4x2DOnly">
         <property name="toolTip">
          <string>Apply the upscaling filter only to 2D graphics (backgrounds, sprites, text) and keep 3D models sharp.</string>
@@ -288,6 +288,16 @@
         </property>
         <property name="text">
          <string>Stereo for dual-screen 3D (per-eye capture)</string>
+        </property>
+       </widget>
+      </item>
+      <item row="16" column="0">
+       <widget class="QCheckBox" name="cbStereoApproximateCenter">
+        <property name="toolTip">
+         <string>During detected dual-screen 3D scenes, use the left-eye 3D view for normal captures instead of rendering a center view. This can improve performance but may cause visual glitches or affect games that read captures.</string>
+        </property>
+        <property name="text">
+         <string>Skip center 3D in dual-screen scenes (experimental)</string>
         </property>
        </widget>
       </item>

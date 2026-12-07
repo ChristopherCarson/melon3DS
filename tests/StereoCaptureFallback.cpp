@@ -28,6 +28,10 @@ int main()
     fallback.EndFrame(true, true);
     fallback.EndFrame(false, false);
     assert(fallback.Active());
+    assert(!fallback.ApproximateCenter(false, true, true));
+    assert(!fallback.ApproximateCenter(true, false, true));
+    assert(!fallback.ApproximateCenter(true, true, false));
+    assert(fallback.ApproximateCenter(true, true, true));
     for (int i = 0; i < 100; i++)
     {
         fallback.EndFrame((i & 1) == 0, (i & 1) == 0);
@@ -39,6 +43,7 @@ int main()
     assert(fallback.Active());
     fallback.EndFrame(false, false);
     assert(!fallback.Active());
+    assert(!fallback.ApproximateCenter(true, true, true));
     fallback.EndFrame(true, true);
     fallback.EndFrame(false, true);
     assert(fallback.Active());

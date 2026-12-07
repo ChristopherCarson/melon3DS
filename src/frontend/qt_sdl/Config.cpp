@@ -110,6 +110,7 @@ DefaultList<bool> DefaultBools =
     {"3D.GL.StereoAutoCrop", false},
     {"3D.GL.StereoInset2D", false},
     {"3D.GL.StereoPerEyeCapture", true},
+    {"3D.GL.StereoApproximateCenter", false},
     {"3D.GL.HQ4x2DOnly", true},
     {"LimitFPS", true},
     {"Instance*.Window*.ShowOSD", true},

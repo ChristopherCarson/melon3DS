@@ -80,6 +80,7 @@ private slots:
     void on_sbStereoAutoCropSettle_valueChanged(int value);
     void on_cbStereoInset2D_stateChanged(int state);
     void on_cbStereoPerEyeCapture_stateChanged(int state);
+    void on_cbStereoApproximateCenter_stateChanged(int state);
     void on_cbxComputeHiResCoords_stateChanged(int state);
     void on_cbxUpscaleFilter_currentIndexChanged(int index);
     void on_cbHQ4x2DOnly_stateChanged(int state);
@@ -112,6 +113,7 @@ private:
     int oldStereoAutoCropSettle;
     bool oldStereoInset2D;
     bool oldStereoPerEyeCapture;
+    bool oldStereoApproximateCenter;
     bool oldStereoKeep2DInFront;
     int oldHiresCoordinates;
     bool oldHQ4x;

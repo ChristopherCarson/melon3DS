@@ -51,6 +51,11 @@ public:
 
     bool Active() const { return FlatFrames > 0; }
 
+    bool ApproximateCenter(bool enabled, bool bothScreensStereo, bool captureEyesActive) const
+    {
+        return enabled && bothScreensStereo && captureEyesActive && Active();
+    }
+
 private:
     static constexpr int HoldDuration = 60;
     static constexpr int SwapWindow = 8;

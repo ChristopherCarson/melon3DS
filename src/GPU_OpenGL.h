@@ -79,6 +79,7 @@ private:
     bool Stereo {};
     bool StereoTop {};
     bool StereoPerEyeCapture {};
+    bool StereoApproximateCenter {};
     bool CaptureEyesAllocated {};
     bool StereoAutoCrop {};
     bool StereoInset2D {};
@@ -103,6 +104,7 @@ private:
     StereoCaptureFallback CaptureFallback;
     bool CaptureSeenThisFrame {};
     int StereoViews() const;
+    int Stereo3DViews() const;
 
     // Display captures are kept for the center view and for each eye (views 1 and 2),
     // so a captured 3D scene shown on the other screen keeps its stereo depth.

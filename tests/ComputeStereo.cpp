@@ -53,6 +53,28 @@ int main()
     adaptive.Reset();
     assert(adaptive.Update(withSpeck, 2, 24, 24) == 1.0);
 
+    // A small foreground object must affect the very first frame, even when
+    // several large background polygons inflate the total estimated area.
+    Vertex birdVertices[3] {};
+    birdVertices[1].FinalPosition[0] = 10;
+    birdVertices[2].FinalPosition[1] = 10;
+    Polygon bird {};
+    bird.NumVertices = 3;
+    for (int i = 0; i < 3; i++)
+    {
+        bird.Vertices[i] = &birdVertices[i];
+        birdVertices[i].Position[3] = 8192;
+    }
+    const Polygon* withBird[] = {&scene, &scene, &scene, &scene, &bird};
+    adaptive.Reset();
+    assert(std::fabs(adaptive.Update(withBird, 5, 24, 24) - 1.0 / 21.0) < 0.00001);
+    // A smaller outlier remains ignored, and recovery is still gradual.
+    birdVertices[1].FinalPosition[0] = 9;
+    double afterBird = adaptive.Update(withBird, 5, 24, 24);
+    assert(afterBird > 1.0 / 21.0 && afterBird < 1.0);
+    adaptive.Reset();
+    assert(adaptive.Update(withBird, 5, 24, 24) == 1.0);
+
     // A scene close to the camera converges at its depth, leaving no disparity.
     for (auto& vertex : sceneVertices) vertex.Position[3] = 32768;
     adaptive.Reset();

@@ -901,7 +901,8 @@ void EmuThread::updateRenderer()
         .StereoAutoCropSettleFrames = cfg.GetInt("3D.GL.StereoAutoCropSettleFrames"),
         .StereoEdgeCrop = cfg.GetInt("3D.GL.StereoEdgeCrop"),
         .StereoInset2D = cfg.GetBool("3D.GL.StereoInset2D"),
-        .StereoPerEyeCapture = cfg.GetBool("3D.GL.StereoPerEyeCapture")
+        .StereoPerEyeCapture = cfg.GetBool("3D.GL.StereoPerEyeCapture"),
+        .StereoApproximateCenter = cfg.GetBool("3D.GL.StereoApproximateCenter")
     };
 
     nds->GetRenderer().SetRenderSettings(settings);

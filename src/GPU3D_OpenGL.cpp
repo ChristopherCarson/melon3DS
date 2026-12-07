@@ -1348,7 +1348,7 @@ void GLRenderer3D::RenderFrame()
     }
     int views = GLRenderer::StereoView_Center;
     if (Stereo)
-        views = glCopyImageSubData ? Parent.StereoViews()
+        views = glCopyImageSubData ? Parent.Stereo3DViews()
                                    : (GLRenderer::StereoView_Center | GLRenderer::StereoView_Eyes);
     Parent.UpdateStereoCrop(separation, StereoConvergence, views);
     if (views != LastStereoViews)

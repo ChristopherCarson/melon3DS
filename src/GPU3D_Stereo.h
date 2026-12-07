@@ -245,11 +245,14 @@ public:
         });
         double accumulated = 0.0;
         double disparity = 0.0;
+        // Ignore tiny outliers, but do not let overlapping background polygons
+        // hide a small foreground object from the disparity estimate.
+        double ignoredArea = std::min(totalArea * 0.005, 256.0 * 192.0 * 0.002);
         for (const Disparity& sample : disparities)
         {
             accumulated += sample.area;
             disparity = sample.disparity;
-            if (accumulated >= totalArea * 0.9) break;
+            if (accumulated >= totalArea - ignoredArea) break;
         }
 
         double desired = disparity > 0.0 ? std::min(1.0, target / disparity) : 1.0;

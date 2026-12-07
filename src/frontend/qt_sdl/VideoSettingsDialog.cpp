@@ -59,6 +59,8 @@ void VideoSettingsDialog::setEnabled()
     ui->sbStereoAutoCropSettle->setEnabled(stereoEnabled && ui->cbStereoAutoCrop->isChecked());
     ui->cbStereoInset2D->setEnabled(stereoEnabled);
     ui->cbStereoPerEyeCapture->setEnabled(stereoEnabled);
+    ui->cbStereoApproximateCenter->setEnabled(!softwareRenderer && ui->cbStereo->isChecked() &&
+                                               ui->cbStereoTop->isChecked() && ui->cbStereoPerEyeCapture->isChecked());
     ui->cbStereoKeep2DInFront->setEnabled(stereoEnabled);
     ui->cbxComputeHiResCoords->setEnabled(renderer == renderer3D_OpenGLCompute);
     bool upscaleAvailable = renderer == renderer3D_OpenGLCompute;
@@ -92,6 +94,7 @@ VideoSettingsDialog::VideoSettingsDialog(QWidget* parent) : QDialog(parent), ui(
     oldStereoAutoCropSettle = cfg.GetInt("3D.GL.StereoAutoCropSettleFrames");
     oldStereoInset2D = cfg.GetBool("3D.GL.StereoInset2D");
     oldStereoPerEyeCapture = cfg.GetBool("3D.GL.StereoPerEyeCapture");
+    oldStereoApproximateCenter = cfg.GetBool("3D.GL.StereoApproximateCenter");
     oldStereoKeep2DInFront = cfg.GetBool("3D.GL.StereoKeep2DInFront");
     oldHiresCoordinates = cfg.GetBool("3D.GL.HiresCoordinates");
     oldHQ4x = cfg.GetBool("3D.GL.HQ4x");
@@ -140,6 +143,7 @@ VideoSettingsDialog::VideoSettingsDialog(QWidget* parent) : QDialog(parent), ui(
     ui->sbStereoAutoCropSettle->setValue(oldStereoAutoCropSettle);
     ui->cbStereoInset2D->setChecked(oldStereoInset2D);
     ui->cbStereoPerEyeCapture->setChecked(oldStereoPerEyeCapture);
+    ui->cbStereoApproximateCenter->setChecked(oldStereoApproximateCenter);
     ui->cbStereoKeep2DInFront->setChecked(oldStereoKeep2DInFront);
     ui->cbxComputeHiResCoords->setChecked(oldHiresCoordinates != 0);
     // the legacy HQ4x checkbox setting maps to the HQ4x filter
@@ -194,6 +198,7 @@ void VideoSettingsDialog::on_VideoSettingsDialog_rejected()
     cfg.SetInt("3D.GL.StereoAutoCropSettleFrames", oldStereoAutoCropSettle);
     cfg.SetBool("3D.GL.StereoInset2D", oldStereoInset2D);
     cfg.SetBool("3D.GL.StereoPerEyeCapture", oldStereoPerEyeCapture);
+    cfg.SetBool("3D.GL.StereoApproximateCenter", oldStereoApproximateCenter);
     cfg.SetBool("3D.GL.StereoKeep2DInFront", oldStereoKeep2DInFront);
     cfg.SetBool("3D.GL.HiresCoordinates", oldHiresCoordinates);
     cfg.SetBool("3D.GL.HQ4x", oldHQ4x);
@@ -353,6 +358,14 @@ void VideoSettingsDialog::on_cbStereoPerEyeCapture_stateChanged(int state)
 {
     auto& cfg = emuInstance->getGlobalConfig();
     cfg.SetBool("3D.GL.StereoPerEyeCapture", state != 0);
+    setEnabled();
+    emit updateVideoSettings(false);
+}
+
+void VideoSettingsDialog::on_cbStereoApproximateCenter_stateChanged(int state)
+{
+    auto& cfg = emuInstance->getGlobalConfig();
+    cfg.SetBool("3D.GL.StereoApproximateCenter", state != 0);
     emit updateVideoSettings(false);
 }
 

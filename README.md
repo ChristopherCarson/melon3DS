@@ -44,8 +44,8 @@ Optionally enable Adaptive stereo strength to reduce separation in scenes with l
 estimated eye disparity. Stereo separation remains the maximum strength; Depth target
 sets the approximate disparity target in native DS pixels. Lower targets reduce the
 effect more aggressively. This scene-based estimate is not a strict limit or a direct
-camera-zoom detector, so adjust it for the game. Strength returns gradually as the
-scene changes.
+camera-zoom detector, so adjust it for the game. It responds to small foreground
+objects while ignoring tiny outliers; strength returns gradually as the scene changes.
 
 Screen-filling translucent mist/fade polygons with constant depth and vertices on
 the screen boundary are treated as flat overlays. They do not reduce adaptive
@@ -118,14 +118,24 @@ recognize every game. Stereo returns shortly after swapping stops. With per-eye 
 automatic stereo edge crop covers the wider of the two alternating scenes, and the
 captured copy of each scene keeps the same crop and 2D inset as its live view.
 
-This experimental mode renders two views of directly displayed 3D geometry. 2D layers
-and display captures remain flat, and geometry clipped by the original DS view can be
+With both screens stereoscopic and per-eye capture enabled, the experimental
+"Skip center 3D in dual-screen scenes" option substitutes the left-eye 3D view for
+the center view while dual-screen 3D is detected. It can reduce rendering work,
+but normal captures and emulated VRAM may then contain a shifted image, potentially
+causing visual glitches or changing game behavior. It is off by default; disable it
+if a game misbehaves. Detection can lag scene transitions.
+The regular OpenGL renderer also requires image-copy support for this optimization;
+otherwise it continues to render the center view.
+
+Stereo renders two views of directly displayed 3D geometry. 2D layers remain flat,
+as do display captures without per-eye capture. Geometry clipped by the original DS view can be
 missing at the edges, especially with larger separation. Stereo layouts override rotation
 and screen swapping. Without the top-screen option, a display that splits the whole
 picture will also split the single top screen unless it is shown in a separate window.
 Stereo renders only the 3D views that are on screen: two eye passes while the 3D
 engine is on a stereo screen, or one normal pass when it is on the other screen. Games
-that use display capture, or that just swapped screens, briefly render all three passes,
+that use display capture, or that just swapped screens, briefly render all three passes
+(except when experimental center-view substitution is active),
 which can be substantially slower, particularly at high internal resolutions. Enabling
 the top pair also uses additional graphics memory.
 

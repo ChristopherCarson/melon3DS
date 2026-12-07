@@ -845,6 +845,7 @@ struct RendererSettings
     // keep a left and right copy of each display capture so dual-screen 3D
     // stays stereoscopic instead of falling back to a flat image
     bool StereoPerEyeCapture = true;
+    bool StereoApproximateCenter = false;
 };
 
 class Renderer
