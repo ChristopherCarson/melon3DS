@@ -274,7 +274,11 @@ layout (std430, binding = 6) buffer BinResultBuffer
     uvec4 VariantWorkCount[MaxVariants];
     uint SortedWorkOffset[MaxVariants];
 
+    // w holds the number of work items that fit in the work buffer
     uvec4 SortWorkWorkCount;
+
+    // x, y, z: indirect dispatch size per variant, w: its work item count
+    uvec4 VariantDispatch[MaxVariants];
 
     uint BinningMaskAndOffset[];
     //uint BinnedMaskCoarse[TilesPerLine*TileLines*CoarseBinStride];
@@ -351,6 +355,9 @@ const int BinStride = 2048/32;
 const int CoarseBinStride = BinStride/32;
 
 const int MaxVariants = 256;
+
+// Guaranteed minimum for each dimension of a compute dispatch
+const uint MaxDispatchGroups = 65535U;
 
 layout (std140, binding = 0) uniform MetaUniform
 {
@@ -842,6 +849,8 @@ layout (local_size_x = 32) in;
 void main()
 {
     VariantWorkCount[gl_GlobalInvocationID.x] = uvec4(1, 1, 0, 0);
+    if (gl_GlobalInvocationID.x == 0)
+        SortWorkWorkCount.w = 0U;
 }
 
 )";
@@ -978,6 +987,19 @@ void main()
 
     int linearTile = fineTile.x + fineTile.y * TilesPerLine + coarseTile.x * CoarseTileCountX + coarseTile.y * TilesPerLine * CoarseTileCountY;
 
+    uint workOffset = 0U;
+    if (binnedMask != 0U)
+    {
+        uint binnedCount = uint(bitCount(binnedMask));
+        workOffset = atomicAdd(VariantWorkCount[0].w, binnedCount);
+        // Once the work buffer is full, drop the remaining work instead of writing past it.
+        // Offsets only grow, so every later request is dropped as well.
+        if (workOffset + binnedCount > uint(MaxWorkTiles))
+            binnedMask = 0U;
+        else
+            atomicMax(SortWorkWorkCount.w, workOffset + binnedCount);
+    }
+
     BinningMaskAndOffset[BinningMaskStart + linearTile * BinStride + groupIdx] = binnedMask;
     int coarseMaskIdx = linearTile * CoarseBinStride + (groupIdx >> 5);
     if (binnedMask != 0U)
@@ -985,7 +1007,6 @@ void main()
 
     if (binnedMask != 0U)
     {
-        uint workOffset = atomicAdd(VariantWorkCount[0].w, uint(bitCount(binnedMask)));
         BinningMaskAndOffset[BinningWorkOffsetsStart + linearTile * BinStride + groupIdx] = workOffset;
 
         uint tilePositionCombined = bitfieldInsert(fineTileTopLeft.x, fineTileTopLeft.y, 16, 16);
@@ -1018,12 +1039,17 @@ void main()
 {
     if (gl_GlobalInvocationID.x < NumVariants)
     {
+        uint count = VariantWorkCount[gl_GlobalInvocationID.x].z;
         if (gl_GlobalInvocationID.x == 0)
         {
             // a bit of a cheat putting this here, but this shader won't run that often
-            SortWorkWorkCount = uvec4((VariantWorkCount[0].w + 31) / 32, 1, 1, 0);
+            SortWorkWorkCount = uvec4((SortWorkWorkCount.w + 31) / 32, 1, 1, SortWorkWorkCount.w);
         }
-        SortedWorkOffset[gl_GlobalInvocationID.x] = atomicAdd(VariantWorkCount[1].w, VariantWorkCount[gl_GlobalInvocationID.x].z);
+        SortedWorkOffset[gl_GlobalInvocationID.x] = atomicAdd(VariantWorkCount[1].w, count);
+
+        // Dispatch dimensions are capped, so large variants spill into the y dimension.
+        uint rows = max((count + MaxDispatchGroups - 1U) / MaxDispatchGroups, 1U);
+        VariantDispatch[gl_GlobalInvocationID.x] = uvec4(1U, rows, min(count, MaxDispatchGroups), count);
     }
 }
 
@@ -1039,7 +1065,7 @@ layout (local_size_x = 32) in;
 
 void main()
 {
-    if (gl_GlobalInvocationID.x < VariantWorkCount[0].w)
+    if (gl_GlobalInvocationID.x < SortWorkWorkCount.w)
     {
         uvec2 workDesc = WorkDescs[WorkDescsUnsortedStart + gl_GlobalInvocationID.x];
         int inVariantOffset = int(bitfieldExtract(workDesc.y, 11, 21));
@@ -1073,7 +1099,11 @@ layout (location = 3) uniform float CaptureYOffset;
 
 void main()
 {
-    uvec2 workDesc = WorkDescs[WorkDescsSortedStart + SortedWorkOffset[CurVariant] + gl_WorkGroupID.z];
+    uint workIndex = gl_WorkGroupID.y * MaxDispatchGroups + gl_WorkGroupID.z;
+    if (workIndex >= VariantDispatch[CurVariant].w)
+        return;
+
+    uvec2 workDesc = WorkDescs[WorkDescsSortedStart + SortedWorkOffset[CurVariant] + workIndex];
     Polygon polygon = Polygons[bitfieldExtract(workDesc.y, 0, 11)];
     ivec2 position = ivec2(bitfieldExtract(workDesc.x, 0, 16), bitfieldExtract(workDesc.x, 16, 16)) + ivec2(gl_LocalInvocationID.xy);
     int tileOffset = int(bitfieldExtract(workDesc.y, 11, 21)) * TileSize * TileSize + TileSize * int(gl_LocalInvocationID.y) + int(gl_LocalInvocationID.x);

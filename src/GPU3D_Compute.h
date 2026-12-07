@@ -181,6 +181,8 @@ private:
         u32 SortedWorkOffset[MaxVariants];
 
         u32 SortWorkWorkCount[4];
+
+        u32 VariantDispatch[MaxVariants*4];
     };
 
     // Stereo clipping can introduce additional vertices and edge spans.

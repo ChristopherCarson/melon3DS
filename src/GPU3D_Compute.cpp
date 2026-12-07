@@ -974,6 +974,14 @@ void ComputeRenderer3D::RenderFrameEye(int captureinfo[16], int eye)
             ybot = std::max(vertices[j].Y, ybot);
         }
 
+        // Skip polygons that would overflow the span buffers instead of writing past them.
+        if (numSetupIndices + (ybot - ytop) + 1 > (int)YSpanIndices.size() ||
+            numYSpans + 2 * nverts + 2 > MaxYSpanSetups)
+        {
+            RenderPolygons[i].YTop = RenderPolygons[i].YBot = 0;
+            continue;
+        }
+
         u32 curVL = vtop, curVR = vtop;
         u32 nextVL, nextVR;
         if (polygon->FacingView)
@@ -1316,7 +1324,7 @@ void ComputeRenderer3D::RenderFrameEye(int captureinfo[16], int eye)
                 else
                     glUniform1i(UniformIdxTexIsCapture, 0);
                 glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, BinResultMemory);
-                glDispatchComputeIndirect(offsetof(BinResultHeader, VariantWorkCount) + i*4*4);
+                glDispatchComputeIndirect(offsetof(BinResultHeader, VariantDispatch) + i*4*4);
             }
         }
     }
