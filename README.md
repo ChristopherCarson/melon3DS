@@ -7,6 +7,10 @@ An AI coded fork of MelonDS that renders DS games in proper Geometry 3D.
 This is experimental and was created primarily to play Phantom Hourglass and Spirit Tracks in glorious 3D as if they were native 3DS games.
 <hr>
 
+### Technical 3D demo
+
+[![melon3DS 3D technical demo](https://img.youtube.com/vi/-V0UiKrIEco/hqdefault.jpg)](https://youtu.be/-V0UiKrIEco)
+
 ### Stereoscopic screens
 
 In Config > Video settings, select OpenGL (Classic) or OpenGL (Compute shader) and enable
