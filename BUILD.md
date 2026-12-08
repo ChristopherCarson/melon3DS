@@ -54,6 +54,30 @@
 
 If everything went well, melonDS should now be in the `build` folder. For dynamic builds, you may need to run melonDS from the MSYS2 terminal in order for it to find the required DLLs.
 
+### Standalone Windows release builds (GitHub Actions)
+
+The Windows workflow uses vcpkg and the static release presets to build a standalone
+`melonDS.exe` for both x64 and ARM64. Unlike the local dynamic build above, these
+builds do not need Qt, SDL, or other dependency DLLs beside the executable.
+Windows system libraries and graphics drivers are still required; BIOS, firmware,
+ROMs, and user settings are not bundled.
+
+1. Commit and push the source you want to release, including the workflow changes.
+   The workflow must exist on the repository's default branch for manual runs.
+2. On GitHub, open **Actions > Windows > Run workflow**.
+3. Select the branch containing the release source and click **Run workflow**.
+4. Once the jobs succeed, download the `melonDS-windows-x86_64` and/or
+   `melonDS-windows-arm64` artifacts from the run's summary page.
+5. Extract each artifact ZIP to obtain its standalone `melonDS.exe`. Test the
+   executable in an otherwise empty folder on the matching Windows architecture.
+6. Create a GitHub release for the same source commit and attach the executables
+   with architecture-specific names, or package each one in its own ZIP.
+   Include the applicable license notices and provide the corresponding source
+   as required by the licenses.
+
+Manual runs only build and upload workflow artifacts; they do not create a tag or
+publish a GitHub release.
+
 ## macOS
 1. Install the [Homebrew Package Manager](https://brew.sh)
 2. Install dependencies: `brew install git pkg-config cmake sdl2 qt@6 libarchive enet zstd faad2`
