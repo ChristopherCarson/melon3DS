@@ -2,7 +2,7 @@
 <h2 align="center"><b>melon3DS</b></h2>
 <p align="center">
 
-An AI coded (leave if you have a problem with that, stay if you're just here to enjoy it) fork of MelonDS that renders DS games in proper Geometry 3D.
+An AI coded fork of MelonDS that renders DS games in proper Geometry 3D.
 
 This is experitmental and was created primarily to play Phantom Hourglass in 3D.
 <hr>
