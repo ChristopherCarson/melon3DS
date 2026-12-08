@@ -18,6 +18,7 @@
 
 #include <QFileDialog>
 #include <QtGlobal>
+#include <QColorDialog>
 
 #include "types.h"
 #include "Platform.h"
@@ -66,6 +67,8 @@ void VideoSettingsDialog::setEnabled()
     bool upscaleAvailable = renderer == renderer3D_OpenGLCompute;
     ui->cbxUpscaleFilter->setEnabled(upscaleAvailable);
     ui->cbHQ4x2DOnly->setEnabled(upscaleAvailable && ui->cbxUpscaleFilter->currentIndex() != 0);
+    ui->labelCursorColor->setEnabled(ui->cbStereoCursor->isChecked());
+    ui->btnCursorColor->setEnabled(ui->cbStereoCursor->isChecked());
 }
 
 VideoSettingsDialog::VideoSettingsDialog(QWidget* parent) : QDialog(parent), ui(new Ui::VideoSettingsDialog)
@@ -81,6 +84,8 @@ VideoSettingsDialog::VideoSettingsDialog(QWidget* parent) : QDialog(parent), ui(
     oldVSync = cfg.GetBool("Screen.VSync");
     oldVSyncInterval = cfg.GetInt("Screen.VSyncInterval");
     oldSoftThreaded = cfg.GetBool("3D.Soft.Threaded");
+    oldStereoCursor = cfg.GetBool("Mouse.StereoCursor");
+    oldCursorColor = cfg.GetInt("Mouse.CursorColor");
     oldGLScale = cfg.GetInt("3D.GL.ScaleFactor");
     oldGLBetterPolygons = cfg.GetBool("3D.GL.BetterPolygons");
     oldStereo = cfg.GetBool("3D.GL.Stereo");
@@ -126,6 +131,8 @@ VideoSettingsDialog::VideoSettingsDialog(QWidget* parent) : QDialog(parent), ui(
     ui->sbVSyncInterval->setValue(oldVSyncInterval);
 
     ui->cbSoftwareThreaded->setChecked(oldSoftThreaded);
+    ui->cbStereoCursor->setChecked(oldStereoCursor);
+    ui->btnCursorColor->setText(QColor::fromRgb(oldCursorColor).name());
 
     for (int i = 1; i <= 16; i++)
         ui->cbxGLResolution->addItem(QString("%1x native (%2x%3)").arg(i).arg(256*i).arg(192*i));
@@ -185,6 +192,8 @@ void VideoSettingsDialog::on_VideoSettingsDialog_rejected()
     cfg.SetBool("Screen.VSync", oldVSync);
     cfg.SetInt("Screen.VSyncInterval", oldVSyncInterval);
     cfg.SetBool("3D.Soft.Threaded", oldSoftThreaded);
+    cfg.SetBool("Mouse.StereoCursor", oldStereoCursor);
+    cfg.SetInt("Mouse.CursorColor", oldCursorColor);
     cfg.SetInt("3D.GL.ScaleFactor", oldGLScale);
     cfg.SetBool("3D.GL.BetterPolygons", oldGLBetterPolygons);
     cfg.SetBool("3D.GL.Stereo", oldStereo);
@@ -214,6 +223,25 @@ void VideoSettingsDialog::setVsyncControlEnable(bool hasOGL)
 {
     ui->cbVSync->setEnabled(hasOGL);
     ui->sbVSyncInterval->setEnabled(hasOGL);
+}
+
+void VideoSettingsDialog::on_cbStereoCursor_stateChanged(int state)
+{
+    emuInstance->getGlobalConfig().SetBool("Mouse.StereoCursor", state != 0);
+    setEnabled();
+    emit updateVideoSettings(false);
+}
+
+void VideoSettingsDialog::on_btnCursorColor_clicked()
+{
+    auto& cfg = emuInstance->getGlobalConfig();
+    QColor color = QColorDialog::getColor(QColor::fromRgb(cfg.GetInt("Mouse.CursorColor")),
+                                         this, tr("Choose cursor color"));
+    if (!color.isValid()) return;
+
+    cfg.SetInt("Mouse.CursorColor", color.rgb() & 0xFFFFFF);
+    ui->btnCursorColor->setText(color.name());
+    emit updateVideoSettings(false);
 }
 
 void VideoSettingsDialog::onChange3DRenderer(int renderer)

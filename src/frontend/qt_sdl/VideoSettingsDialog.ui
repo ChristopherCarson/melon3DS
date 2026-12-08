@@ -438,6 +438,33 @@
         </property>
        </widget>
       </item>
+      <item row="8" column="0" colspan="2">
+       <widget class="QCheckBox" name="cbStereoCursor">
+        <property name="toolTip">
+         <string>Use the custom cursor, drawn in both eyes in stereo views. When disabled, use the normal system pointer.</string>
+        </property>
+        <property name="text">
+         <string>3D mouse cursor</string>
+        </property>
+       </widget>
+      </item>
+      <item row="9" column="0">
+       <widget class="QLabel" name="labelCursorColor">
+        <property name="text">
+         <string>Mouse cursor color:</string>
+        </property>
+       </widget>
+      </item>
+      <item row="9" column="1">
+       <widget class="QPushButton" name="btnCursorColor">
+        <property name="toolTip">
+         <string>Choose the color of the custom pointer in both flat and stereo views.</string>
+        </property>
+        <property name="text">
+         <string>Choose...</string>
+        </property>
+       </widget>
+      </item>
      </layout>
     </widget>
    </item>
@@ -449,6 +476,8 @@
   <tabstop>cbGLDisplay</tabstop>
   <tabstop>cbVSync</tabstop>
   <tabstop>sbVSyncInterval</tabstop>
+  <tabstop>cbStereoCursor</tabstop>
+  <tabstop>btnCursorColor</tabstop>
   <tabstop>cbSoftwareThreaded</tabstop>
   <tabstop>cbxGLResolution</tabstop>
   <tabstop>cbBetterPolygons</tabstop>

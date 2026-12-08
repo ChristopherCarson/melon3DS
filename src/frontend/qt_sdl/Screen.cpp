@@ -80,12 +80,14 @@ void main()
 const char* kCursorFS = R"(#version 140
 
 uniform sampler2D CursorTex;
+uniform vec3 uColorOffset;
 smooth in vec2 fTexcoord;
 out vec4 oColor;
 
 void main()
 {
     oColor = texture(CursorTex, fTexcoord).bgra;
+    oColor.rgb = clamp(oColor.rgb + uColorOffset * oColor.a, vec3(0.0), vec3(oColor.a));
 }
 )";
 
@@ -171,15 +173,6 @@ ScreenPanel::ScreenPanel(QWidget* parent) : QWidget(parent)
 
     gameCursorLoaded = loadStereoCursor(":/stereo-cursor", cursorPixels,
                                         cursorWidth, cursorHeight, cursorHotX, cursorHotY);
-    if (gameCursorLoaded)
-    {
-        // The decoded pixels are premultiplied BGRA, matching ARGB32 on little-endian.
-        QImage image(cursorPixels.data(), cursorWidth, cursorHeight, cursorWidth * 4,
-                     QImage::Format_ARGB32_Premultiplied);
-        gameCursor = QCursor(QPixmap::fromImage(image.copy()), cursorHotX, cursorHotY);
-    }
-    setGameCursor();
-
     QTimer* mouseTimer = setupMouseTimer();
     connect(mouseTimer, &QTimer::timeout, [=] {
         if (!mouseHide) return;
@@ -236,6 +229,31 @@ void ScreenPanel::loadConfig()
     screenAspectTop = cfg.GetInt("ScreenAspectTop");
     screenAspectBot = cfg.GetInt("ScreenAspectBot");
     auto& globalCfg = emuInstance->getGlobalConfig();
+    stereoCursor = globalCfg.GetBool("Mouse.StereoCursor");
+    int color = globalCfg.GetInt("Mouse.CursorColor");
+    if (gameCursorLoaded && (gameCursor.pixmap().isNull() || cursorColor.load() != color))
+    {
+        QImage image(cursorWidth, cursorHeight, QImage::Format_ARGB32_Premultiplied);
+        const int baseColor[3] = {24, 254, 160};
+        for (int y = 0; y < cursorHeight; y++)
+        {
+            auto* row = image.scanLine(y);
+            for (int x = 0; x < cursorWidth; x++)
+            {
+                const u8* src = &cursorPixels[(y * cursorWidth + x) * 4];
+                for (int c = 0; c < 3; c++)
+                {
+                    int delta = ((color >> (c * 8)) & 0xFF) - baseColor[c];
+                    row[x * 4 + c] = std::clamp(src[c] + qRound(delta * src[3] / 255.0), 0, (int)src[3]);
+                }
+                row[x * 4 + 3] = src[3];
+            }
+        }
+        gameCursor = QCursor(QPixmap::fromImage(image), cursorHotX, cursorHotY);
+    }
+    cursorColor = color;
+    if (!softwareCursorVisible && cursor().shape() != Qt::BlankCursor)
+        setGameCursor();
     stereoScreen = globalCfg.GetBool("3D.GL.Stereo") &&
                    globalCfg.GetInt("3D.Renderer") != renderer3D_Software;
     stereoTop = globalCfg.GetBool("3D.GL.StereoTop") &&
@@ -306,7 +324,7 @@ void ScreenPanel::setupScreenLayout()
     numScreens = layout.GetScreenTransforms(screenMatrix[0], screenKind);
 
     stereoLayoutVisible = visibleStereo;
-    if (!visibleStereo && softwareCursorVisible)
+    if ((!visibleStereo || !stereoCursor) && softwareCursorVisible)
     {
         softwareCursorVisible = false;
         setGameCursor();
@@ -540,12 +558,12 @@ bool ScreenPanel::event(QEvent* event)
 
 bool ScreenPanel::useSoftwareCursor()
 {
-    return softwareCursorSupported && stereoLayoutVisible && emuInstance->emuIsActive();
+    return stereoCursor && softwareCursorSupported && stereoLayoutVisible && emuInstance->emuIsActive();
 }
 
 void ScreenPanel::setGameCursor()
 {
-    if (gameCursorLoaded)
+    if (stereoCursor && gameCursorLoaded)
         setCursor(gameCursor);
     else
         setCursor(Qt::ArrowCursor);
@@ -1233,6 +1251,7 @@ void ScreenPanelGL::initOpenGL()
     glUniform1i(glGetUniformLocation(cursorShader, "CursorTex"), 0);
     cursorScreenSizeULoc = glGetUniformLocation(cursorShader, "uScreenSize");
     cursorRectULoc = glGetUniformLocation(cursorShader, "uRect");
+    cursorColorOffsetULoc = glGetUniformLocation(cursorShader, "uColorOffset");
 
     if (softwareCursorSupported)
     {
@@ -1525,6 +1544,11 @@ void ScreenPanelGL::drawSoftwareCursor(int w, int h, float factor)
 
     glUseProgram(cursorShader);
     glUniform2f(cursorScreenSizeULoc, w / factor, h / factor);
+    int color = cursorColor.load();
+    glUniform3f(cursorColorOffsetULoc,
+                (((color >> 16) & 0xFF) - 160) / 255.0f,
+                (((color >> 8) & 0xFF) - 254) / 255.0f,
+                ((color & 0xFF) - 24) / 255.0f);
     glBindBuffer(GL_ARRAY_BUFFER, osdVertexBuffer);
     glBindVertexArray(osdVertexArray);
     glActiveTexture(GL_TEXTURE0);

@@ -116,6 +116,8 @@ protected:
     // both eyes in stereo layouts.
     bool gameCursorLoaded = false;
     QCursor gameCursor;
+    bool stereoCursor = true;
+    std::atomic<int> cursorColor{0xA0FE18};
     int cursorWidth = 0, cursorHeight = 0;
     int cursorHotX = 0, cursorHotY = 0;
     std::vector<melonDS::u8> cursorPixels;
@@ -265,7 +267,7 @@ private:
     GLuint logoTexture;
 
     GLuint cursorShader;
-    GLint cursorScreenSizeULoc, cursorRectULoc;
+    GLint cursorScreenSizeULoc, cursorRectULoc, cursorColorOffsetULoc;
     GLuint cursorTexture = 0;
 
     void drawSoftwareCursor(int w, int h, float factor);

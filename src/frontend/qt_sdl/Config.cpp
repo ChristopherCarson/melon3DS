@@ -69,6 +69,7 @@ DefaultList<int> DefaultInts =
     {"Instance*.Audio.Volume", 256},
     {"Mic.InputType", 1},
     {"Mouse.HideSeconds", 5},
+    {"Mouse.CursorColor", 0xA0FE18},
     {"Instance*.DSi.Battery.Level", 0xF},
 #ifdef GDBSTUB_ENABLED
     {"Instance*.Gdb.ARM7.Port", 3334},
@@ -82,6 +83,7 @@ RangeList IntRanges =
     {"Emu.ConsoleType", {0, 1}},
     {"3D.Renderer", {0, renderer3D_Max-1}},
     {"Screen.VSyncInterval", {1, 20}},
+    {"Mouse.CursorColor", {0, 0xFFFFFF}},
     {"3D.GL.ScaleFactor", {1, 16}},
     {"3D.GL.StereoSeparation", {1, 64}},
     {"3D.GL.StereoAdaptiveTarget", {1, 128}},
@@ -104,6 +106,7 @@ RangeList IntRanges =
 DefaultList<bool> DefaultBools =
 {
     {"Screen.Filter", true},
+    {"Mouse.StereoCursor", true},
     {"3D.Soft.Threaded", true},
     {"3D.GL.HiresCoordinates", true},
     {"3D.GL.StereoKeep2DInFront", true},
