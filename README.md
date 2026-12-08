@@ -4,7 +4,7 @@
 
 An AI coded fork of MelonDS that renders DS games in proper Geometry 3D.
 
-This is experitmental and was created primarily to play Phantom Hourglass in 3D.
+This is experimental and was created primarily to play Phantom Hourglass and Spirit Tracks in glorious 3D as if they were native 3DS games.
 <hr>
 
 ### Stereoscopic screens
